@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Will you go on a date?</title>
+
+  <!-- Confetti library -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg1: #ffd6e7;
+      --bg2: #ffeef6;
+      --card: #ffffffcc;
+      --yes: #ff3b7a;
+      --yesHover: #ff1f68;
+      --ink: #1f2937;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, var(--bg2), var(--bg1));
+      font-family: system-ui, sans-serif;
+      overflow-x: hidden;
+      padding: 16px;
+      color: var(--ink);
+    }
+
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .card {
+      width: min(720px, 92vw);
+      padding: 30px 24px;
+      background: var(--card);
+      backdrop-filter: blur(10px);
+      border-radius: 22px;
+      text-align: center;
+      box-shadow: 0 18px 60px rgba(0,0,0,.15);
+    }
+
+    h1 {
+      font-size: clamp(24px, 4vw, 42px);
+      margin: 6px 0 22px;
+    }
+
+    .step { display: none; }
+    .step.active { display: block; animation: pop .35s ease; }
+
+    /* ---- Step 1: Yes / No ---- */
+    .button-zone {
+      position: relative;
+      width: min(520px, 92%);
+      height: 150px;
+      margin: 0 auto;
+      touch-action: none;
+    }
+
+    button {
+      padding: 16px 26px;
+      font-size: 18px;
+      font-weight: 800;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0,0,0,.14);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .12s ease, background .12s ease;
+    }
+
+    .button-zone button {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    #yesBtn {
+      left: 18%;
+      background: var(--yes);
+      color: #fff;
+    }
+    #yesBtn:hover { background: var(--yesHover); }
+
+    #noBtn {
+      left: 62%;
+      background: #e5e7eb;
+      color: #111827;
+    }
+
+    .hint {
+      margin-top: 12px;
+      font-size: 13px;
+      opacity: .7;
+    }
+
+    /* ---- Form controls ---- */
+    .field {
+      display: block;
+      margin: 14px auto;
+      width: min(420px, 100%);
+      text-align: left;
+    }
+    .field label {
+      display: block;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    input[type="date"],
+    input[type="time"] {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 16px;
+      border-radius: 14px;
+      border: 2px solid #ffc2d8;
+      background: #fff;
+      color: var(--ink);
+      font-family: inherit;
+    }
+    input:focus { outline: none; border-color: var(--yes); }
+
+    .food-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 12px;
+      margin: 8px auto 4px;
+      width: min(520px, 100%);
+    }
+    .food {
+      padding: 16px 10px;
+      border-radius: 16px;
+      border: 2px solid #ffc2d8;
+      background: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .1s ease, border-color .1s ease, background .1s ease;
+    }
+    .food:hover { transform: translateY(-2px); }
+    .food.selected {
+      border-color: var(--yes);
+      background: #ffe3ee;
+    }
+    .food .emoji { display: block; font-size: 26px; margin-bottom: 6px; }
+
+    .primary {
+      margin-top: 22px;
+      background: var(--yes);
+      color: #fff;
+    }
+    .primary:hover { background: var(--yesHover); }
+    .primary:disabled {
+      background: #f0b9cc;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .fireworks {
+      width: min(340px, 88vw);
+      margin: 14px auto 0;
+      display: block;
+      border-radius: 16px;
+    }
+
+    .summary {
+      margin: 18px auto 0;
+      width: min(460px, 100%);
+      background: #fff;
+      border-radius: 16px;
+      padding: 18px 20px;
+      text-align: left;
+      box-shadow: 0 8px 24px rgba(0,0,0,.08);
+    }
+    .summary .row { margin: 10px 0; font-size: 16px; }
+    .summary .row b { color: var(--yes); }
+
+    .progress {
+      font-size: 12px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      opacity: .55;
+      margin-bottom: 4px;
+    }
+
+    @keyframes pop {
+      from { transform: scale(.96); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="confettiCanvas"></canvas>
+
+  <main class="card">
+
+    <!-- STEP 1 -->
+    <section class="step active" id="step1">
+      <div class="progress">Step 1 of 3</div>
+      <h1>So... will you go on a date with me? 🥺</h1>
+      <div class="button-zone" id="zone">
+        <button id="yesBtn">Yes</button>
+        <button id="noBtn">No</button>
+      </div>
+      <div class="hint" id="hint">psst — “No” is feeling a little slippery today 😈</div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="step" id="step2">
+      <div class="progress">Step 2 of 3</div>
+      <h1>Yay! Pick the date & time 📅</h1>
+      <div class="field">
+        <label for="dateInput">Which day works for you?</label>
+        <input type="date" id="dateInput" />
+      </div>
+      <div class="field">
+        <label for="timeInput">And what time?</label>
+        <input type="time" id="timeInput" />
+      </div>
+      <button class="primary" id="toStep3" disabled>Next →</button>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="step" id="step3">
+      <div class="progress">Step 3 of 3</div>
+      <h1>What are you in the mood for? 🍽️</h1>
+      <div class="food-grid" id="foodGrid">
+        <button class="food" data-food="Italian"><span class="emoji">🍝</span>Italian</button>
+        <button class="food" data-food="Sushi"><span class="emoji">🍣</span>Sushi</button>
+        <button class="food" data-food="Mexican"><span class="emoji">🌮</span>Mexican</button>
+        <button class="food" data-food="Burgers"><span class="emoji">🍔</span>Burgers</button>
+        <button class="food" data-food="Pizza"><span class="emoji">🍕</span>Pizza</button>
+        <button class="food" data-food="Dessert first"><span class="emoji">🍰</span>Dessert first</button>
+        <button class="food" data-food="Coffee & pastries"><span class="emoji">☕</span>Coffee date</button>
+        <button class="food" data-food="Surprise me"><span class="emoji">🎁</span>Surprise me</button>
+      </div>
+      <button class="primary" id="finishBtn" disabled>Lock it in 💖</button>
+    </section>
+
+    <!-- FINAL -->
+    <section class="step" id="done">
+      <h1>It's a date! 🎉</h1>
+      <img
+        class="fireworks"
+        src="https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif"
+        alt="Fireworks"
+      />
+      <div class="summary" id="summary">
+        <div class="row">📅 When: <b id="sumWhen">—</b></div>
+        <div class="row">🍽️ Food: <b id="sumFood">—</b></div>
+        <div class="row">📍 Vibe: <b>Absolutely adorable</b></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* ---------- CONFETTI ---------- */
+    const confettiCanvas = document.getElementById("confettiCanvas");
+    function resizeConfettiCanvas() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      confettiCanvas.width = Math.floor(window.innerWidth * dpr);
+      confettiCanvas.height = Math.floor(window.innerHeight * dpr);
+      confettiCanvas.style.width = "100vw";
+      confettiCanvas.style.height = "100vh";
+    }
+    resizeConfettiCanvas();
+    window.addEventListener("resize", resizeConfettiCanvas);
+    window.addEventListener("orientationchange", () => setTimeout(resizeConfettiCanvas, 150));
+
+    const confettiInstance = confetti.create(confettiCanvas, { resize: false, useWorker: true });
+
+    function burst() {
+      const end = Date.now() + 1400;
+      (function frame() {
+        confettiInstance({
+          particleCount: 10, spread: 90, startVelocity: 45, ticks: 180,
+          origin: { x: Math.random(), y: Math.random() * 0.3 }
+        });
+        if (Date.now() < end) requestAnimationFrame(frame);
+      })();
+      setTimeout(() => {
+        confettiInstance({
+          particleCount: 260, spread: 140, startVelocity: 60, ticks: 220,
+          origin: { x: 0.5, y: 0.55 }
+        });
+      }, 250);
+    }
+
+    /* ---------- STEP NAV ---------- */
+    function goToStep(id) {
+      document.querySelectorAll(".step").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    /* ---------- STEP 1: runaway No ---------- */
+    const zone = document.getElementById("zone");
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn = document.getElementById("noBtn");
+
+    let yesScale = 1;
+    function growYes() {
+      yesScale = Math.min(2.2, yesScale + 0.1);
+      yesBtn.style.transform = `translateY(-50%) scale(${yesScale})`;
+    }
+    const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+    function moveNo(px, py) {
+      const z = zone.getBoundingClientRect();
+      const b = noBtn.getBoundingClientRect();
+      let dx = (b.left + b.width / 2) - px;
+      let dy = (b.top + b.height / 2) - py;
+      const mag = Math.hypot(dx, dy) || 1;
+      dx /= mag; dy /= mag;
+      let newLeft = (b.left - z.left) + dx * 150;
+      let newTop  = (b.top - z.top) + dy * 150;
+      newLeft = clamp(newLeft, 0, z.width - b.width);
+      newTop  = clamp(newTop, 0, z.height - b.height);
+      noBtn.style.left = newLeft + "px";
+      noBtn.style.top = newTop + "px";
+      noBtn.style.transform = "none";
+      growYes();
+    }
+
+    zone.addEventListener("pointermove", e => {
+      const b = noBtn.getBoundingClientRect();
+      const d = Math.hypot((b.left + b.width / 2) - e.clientX, (b.top + b.height / 2) - e.clientY);
+      if (d < 140) moveNo(e.clientX, e.clientY);
+    });
+    noBtn.addEventListener("click", e => e.preventDefault());
+
+    yesBtn.addEventListener("click", () => {
+      burst();
+      // default the date to the upcoming Saturday for a nice touch
+      const d = new Date();
+      d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7));
+      document.getElementById("dateInput").value = d.toISOString().slice(0, 10);
+      document.getElementById("timeInput").value = "19:00";
+      checkStep2();
+      goToStep("step2");
+    });
+
+    /* ---------- STEP 2: date & time ---------- */
+    const dateInput = document.getElementById("dateInput");
+    const timeInput = document.getElementById("timeInput");
+    const toStep3 = document.getElementById("toStep3");
+    function checkStep2() {
+      toStep3.disabled = !(dateInput.value && timeInput.value);
+    }
+    dateInput.addEventListener("input", checkStep2);
+    timeInput.addEventListener("input", checkStep2);
+    toStep3.addEventListener("click", () => goToStep("step3"));
+
+    /* ---------- STEP 3: food ---------- */
+    const finishBtn = document.getElementById("finishBtn");
+    let chosenFood = null;
+    document.querySelectorAll(".food").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".food").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        chosenFood = btn.dataset.food;
+        finishBtn.disabled = false;
+      });
+    });
+
+    finishBtn.addEventListener("click", () => {
+      // Build a friendly summary
+      const dateStr = new Date(dateInput.value + "T" + timeInput.value);
+      const whenText = dateStr.toLocaleDateString(undefined, {
+        weekday: "long", month: "long", day: "numeric"
+      }) + " at " + dateStr.toLocaleTimeString(undefined, {
+        hour: "numeric", minute: "2-digit"
+      });
+      document.getElementById("sumWhen").textContent = whenText;
+      document.getElementById("sumFood").textContent = chosenFood;
+      goToStep("done");
+      resizeConfettiCanvas();
+      burst();
+    });
+  </script>
+</body>
+</html>
